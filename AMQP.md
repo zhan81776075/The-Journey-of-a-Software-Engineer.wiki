@@ -1,7 +1,6 @@
 # AMQP论文总结
-## Introduction
-## Transport
-### Transport
+## 2 Transport
+### 2.1 Transport
 AMQP网络是由通过link连接的Node组成，Nodes是具有命名的实体，负责安全存储(Safe storage)和传递消息（delivery message）。message可以通过node发送，终止或者传递。
 
 Link是连接两个node的单向通道(unidirectional route)。Link连接到Node的终端(terminus)。Terminus有两种类型: sources和targets，Terminus负责跟踪特定的incoming和outgoing的流量。sources负责outgoing，target负责incoming。
@@ -29,7 +28,24 @@ Session为sources和targets之间的通信提供了上下文。Link endpoints将
 单个Frame是在网络上传输的工作单元。Connection具有协商的最大frame大小，允许字节流轻松地被重新组合成完整的frame主体，以下表列出了所有frame主体，并定义了哪些endpoint处理它们。
 ![image](https://github.com/zhan81776075/The-Journey-of-a-Software-Engineer/assets/39268323/9b437fc3-c753-4d61-9026-f78acd17359b)
 
-### Framing
+### 2.3 Framing
+Frame被分为三个明确的区域：固定宽度的帧头部，可变宽度的扩展头部，以及可变宽度的帧体
+![image](https://github.com/zhan81776075/The-Journey-of-a-Software-Engineer/assets/39268323/8eac44d6-40e0-43ff-812c-b7503fda3a18)
+* frame header: 帧头是每个帧之前的固定大小（8字节）的结构。帧头包括解析其余帧所需的必要信息，包括大小和类型信息。
+* extended header: 扩展头是在帧体之前的可变宽度区域。这是为未来扩展定义的扩展点。对这个区域的处理取决于帧的类型。
+* frame body: 帧体是一个可变宽度的字节序列，其格式取决于帧的类型。
+#### 2.3.1 Frame Layout
+下面的图表显示了所有帧类型的通用帧布局的细节。
+![image](https://github.com/zhan81776075/The-Journey-of-a-Software-Engineer/assets/39268323/c0a4af25-832f-41ef-9e79-d66065a45702)
+* SIZE: 帧头的字节0到3包含帧大小。这是一个无符号的32位整数，必须包含帧头、扩展头和帧体的总帧大小。如果大小小于所需的帧头大小（8字节），则帧格式不正确。
+* DOFF: 帧头的第4个字节是数据偏移量。它指示了帧内体的位置。数据偏移量的值是无符号8位整数，指定了4字节字数的计数。由于强制的8字节帧头，如果该值小于2，则帧格式不正确。
+* TYPE: 帧头的第5个字节是类型码。类型码指示帧的格式和用途。根据帧的类型，帧头中的后续字节可能会有不同的解释。类型码为0x00表示该帧是一个AMQP帧。（类型码为0x01表示该帧是一个SASL帧，请参阅第5.3节SASL。）
+
+#### 2.3.2 AMQP Frames
+AMQP Frame的第6和第7个字节包含Channel number（请参阅第2.1节传输）。帧体被定义为一个performative，后跟一个不透明的有效负载。performative必须是第2.7节performative中定义的performative之一，并且被编码为AMQP类型系统中的描述类型。帧体中的其余字节形成该帧的有效负载。有效负载的存在和格式由给定performative的语义定义。
+![image](https://github.com/zhan81776075/The-Journey-of-a-Software-Engineer/assets/39268323/50c58a8d-4568-41d3-a2be-178fbe9a9823)
+
+一个没有主体的AMQP帧可以用于根据需要生成人工流量(artificial traffic)，以满足任何协商的空闲超时间隔(negotiated idle time-out interval)。请参阅连接的2.4.5空闲超时。
 
 # AMQP问题
 ## Q: AMQP协议的目标是什么?
